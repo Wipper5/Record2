@@ -16,7 +16,15 @@
     padding:16px; padding-bottom:100px;
   }
   h1{font-size:19px; margin:0 0 4px}
-  .sub{color:var(--muted); font-size:13px; margin-bottom:18px}
+  .sub{color:var(--muted); font-size:13px; margin-bottom:14px}
+
+  .lang-row{display:flex; gap:8px; margin-bottom:16px}
+  .lang-btn{
+    flex:1; background:var(--panel2); color:var(--muted); border:1px solid var(--border);
+    border-radius:10px; padding:10px 6px; font-size:13px; font-weight:600;
+  }
+  .lang-btn.active{background:var(--accent); color:#fff; border-color:var(--accent)}
+
   .progress-wrap{background:var(--panel2); border-radius:999px; height:8px; overflow:hidden; margin-bottom:6px}
   .progress-bar{height:100%; background:linear-gradient(90deg,var(--accent),var(--accent2)); width:0%; transition:width .25s}
   .progress-txt{font-size:12px; color:var(--muted); margin-bottom:20px}
@@ -37,6 +45,7 @@
   .btn-rec.recording{background:var(--danger)}
   .btn-ghost{background:var(--panel2); color:var(--fg)}
   .btn-ok{background:var(--ok); color:#06240f}
+  .btn-upload{background:var(--panel2); color:var(--fg); border:1px dashed var(--border); flex:1}
   button:disabled{opacity:.4; cursor:not-allowed}
 
   audio{width:100%; margin-top:14px; display:none}
@@ -71,12 +80,15 @@
 </head>
 <body>
 
-<h1>🎙️ Anrejistreman Vwa Kreyòl</h1>
-<div class="sub">Pwojè Knall — chak fraz = yon fichye son</div>
+<h1>🎙️ Anrejistreman Vwa — Knall</h1>
+<div class="sub">Chwazi lang la, epi anrejistre chak fraz</div>
 
 <div id="permWarn" class="warn" style="display:none">
   Louvri paj sa a nan Chrome (telechaje fichye a, louvri l dirèkteman) pou mikwo a ka mache.
 </div>
+<div id="loadWarn" class="warn">Chaje fraz yo...</div>
+
+<div class="lang-row" id="langRow" style="display:none"></div>
 
 <div class="progress-wrap"><div class="progress-bar" id="progBar"></div></div>
 <div class="progress-txt" id="progTxt">0 / 0 anrejistre</div>
@@ -87,6 +99,8 @@
 
   <div class="rec-row">
     <button id="recBtn" class="btn-rec">🎙️ Kòmanse</button>
+    <button id="uploadBtn" class="btn-upload" type="button">📁 Chaje fichye</button>
+    <input type="file" id="fileInput" accept="audio/*" style="display:none">
   </div>
   <audio id="player" controls></audio>
 
@@ -102,12 +116,12 @@
 </div>
 
 <div class="card">
-  <div class="idx">TOUT FRAZ YO</div>
+  <div class="idx">TOUT FRAZ YO (LANG AKTYÈL LA)</div>
   <div class="grid" id="grid"></div>
 </div>
 
 <div class="footer">
-  <button class="dl-btn" id="dlBtn" disabled>📦 Telechaje ZIP (0 fichye)</button>
+  <button class="dl-btn" id="dlBtn" disabled>📦 Telechaje ZIP — tout lang (0 fichye)</button>
   <div class="note">Telechaje souvan pou pa pèdi pwogrè si w fèmen paj la</div>
 </div>
 
@@ -116,43 +130,17 @@
 (function(){
   "use strict";
 
-  // ---------- Done ap enrejistre yon mo/fraz => kijan li dwe sonnen ----------
-  var PHRASES = [
-"Bonjou, kijan ou ye jodi a?","Mwen byen, mèsi anpil.","Ki jan ou rele?","Kote ou rete?",
-"Mwen rete nan Pòtoprens.","Li fè chalè anpil jodi a.","Nou pral manje kounye a.",
-"Èske ou gen tan pou pale avè m?","Machin nan gen pwoblèm motè.","Timoun yo ap jwe nan lakou a.",
-"Mwen pa konprann sa w ap di a.","Tanpri repete fraz la ankò.","Nou gen anpil travay pou fè.",
-"Lè m fin manje, m ap dòmi.","Pitit mwen an gen uit lane.","Machann nan vann fwi fre.",
-"Chat la kouri dèyè sourit la.","Nou te al legliz dimanch pase.","Li te pale avè m an kreyòl.",
-"Mwen bezwen achte kèk bagay nan mache a.","Ki laj pitit ou a?","Nou pral vwayaje semèn pwochèn.",
-"Dlo a frèt anpil jodi a.","Li gen yon kè bon anpil.","Chak maten, m leve bonè.",
-"Pwofesè a eksplike leson an byen.","Lapli ap tonbe depi maten.","Ou te wè zwazo yo nan syèl la?",
-"Mwen vle aprann pale angle.","Nou dwe respekte youn lòt.","Li pa janm manti.",
-"Pitit fi a entelijan anpil.","Nèg sa a konnen anpil bagay.","Nou bezwen lajan pou peye kay la.",
-"Chemen an long anpil jodi a.","Mwen santi m fatige kounye a.","Li renmen chante chak swa.",
-"Kèk moun pa gen manje pou yo manje.","Nou dwe travay ansanm pou n reyisi.","Ou kwè nan sa m ap di a?",
-"Lekòl la fèmen pou vakans.","Mwen gen yon ti frè ak yon ti sè.","Nou te monte mòn lan ansanm.",
-"Li toujou di verite a.","Lanmè a bèl anpil nan maten.","Mwen pa gen anyen pou kache.",
-"Tout moun dwe gen dwa yo respekte.","Jenn gason an gen anpil kouraj.","Nou pral fè yon gwo fèt dimanch.",
-"Li pale twò vit, m pa ka swiv li.","Mwen renmen diri ak sòs pwa.","Chak jou gen pwòp defi li.",
-"Ou dwe pran swen tèt ou.","Lè solèy la leve, tout moun kontan.","Nou gen anpil rèv pou n reyalize.",
-"Li achte yon telefòn nèf.","Pitit la ap grandi vit anpil.","Mwen kontan paske nou reyini.",
-"Lavi a gen wo ak ba.","Mèsi paske ou koute m jiska kounye a.",
-"anpil","mwen","tonton","lanng","anvan","byen","bon","van","demen","kontan",
-"machin","rezon","bagay","tren","zwazo","kè","pòt","dèyè","kòmanse","jèn",
-"gwo","kouri","rive","mare","drèt","lawouze","rouye",
-"cho","chemen","jedi","jwenn","bilding","lang",
-"luil","pyebwa","lwil","wi","swen","kwit",
-"Mwen gen anpil van nan tèt mwen.","Tonton rezon an rive kounye a.","Machin nan kòmanse mache byen.",
-"Nou jwenn yon gwo pyebwa bò chemen an.","Dlo a bouyi, l ap kwit manje a.","Kè m kontan lè m wè zwazo yo.",
-"Jedi pwochen, n ap rive bonè.","Mete luil nan sòs la, tanpri."
-  ];
+  var LANG_LABELS = { kreyol: 'Kreyòl', francais: 'Français', english: 'English' };
+  var LANGS = ['kreyol', 'francais', 'english'];
 
-  var N = PHRASES.length;
-  var recordings = new Array(N).fill(null); // { blob, mime }
-  var current = 0;
+  var ALL_PHRASES = null;      // { kreyol:[...], francais:[...], english:[...] }
+  var recordings = {};         // { kreyol: Array(null), francais: Array(null), ... }
+  var currentIdx = { kreyol:0, francais:0, english:0 };
+  var currentLang = 'kreyol';
   var mediaRecorder = null, chunks = [], stream = null;
 
+  var langRow = document.getElementById('langRow');
+  var loadWarn = document.getElementById('loadWarn');
   var recBtn = document.getElementById('recBtn');
   var player = document.getElementById('player');
   var reviewRow = document.getElementById('reviewRow');
@@ -167,14 +155,37 @@
   var progTxt = document.getElementById('progTxt');
   var dlBtn = document.getElementById('dlBtn');
   var permWarn = document.getElementById('permWarn');
+  var uploadBtn = document.getElementById('uploadBtn');
+  var fileInput = document.getElementById('fileInput');
 
   function pad(n){ return String(n).padStart(3,'0'); }
+  function phrases(){ return ALL_PHRASES[currentLang]; }
+  function N(){ return phrases().length; }
+  function current(){ return currentIdx[currentLang]; }
+
+  function buildLangRow(){
+    langRow.innerHTML = '';
+    LANGS.forEach(function(lang){
+      if (!ALL_PHRASES[lang] || !ALL_PHRASES[lang].length) return;
+      var b = document.createElement('button');
+      b.className = 'lang-btn' + (lang === currentLang ? ' active' : '');
+      b.textContent = LANG_LABELS[lang] || lang;
+      b.addEventListener('click', function(){
+        if (mediaRecorder && mediaRecorder.state === 'recording') return;
+        currentLang = lang;
+        render();
+      });
+      langRow.appendChild(b);
+    });
+    langRow.style.display = 'flex';
+  }
 
   function buildGrid(){
     grid.innerHTML = '';
-    for (var i=0;i<N;i++){
+    var list = phrases(), recs = recordings[currentLang], cur = current();
+    for (var i=0;i<list.length;i++){
       var c = document.createElement('div');
-      c.className = 'cell' + (recordings[i] ? ' done':'') + (i===current ? ' current':'');
+      c.className = 'cell' + (recs[i] ? ' done':'') + (i===cur ? ' current':'');
       c.textContent = pad(i+1);
       c.dataset.i = i;
       c.addEventListener('click', function(){ goTo(parseInt(this.dataset.i,10)); });
@@ -182,18 +193,30 @@
     }
   }
 
+  function totalDone(){
+    var done = 0;
+    LANGS.forEach(function(lang){
+      if (recordings[lang]) done += recordings[lang].filter(Boolean).length;
+    });
+    return done;
+  }
+
   function updateProgress(){
-    var done = recordings.filter(Boolean).length;
-    progBar.style.width = Math.round(done/N*100) + '%';
-    progTxt.textContent = done + ' / ' + N + ' anrejistre';
-    dlBtn.textContent = '📦 Telechaje ZIP (' + done + ' fichye)';
-    dlBtn.disabled = done === 0;
+    var list = phrases(), recs = recordings[currentLang];
+    var doneHere = recs.filter(Boolean).length;
+    progBar.style.width = Math.round(doneHere/list.length*100) + '%';
+    progTxt.textContent = doneHere + ' / ' + list.length + ' anrejistre (' + (LANG_LABELS[currentLang]||currentLang) + ')';
+    var total = totalDone();
+    dlBtn.textContent = '📦 Telechaje ZIP — tout lang (' + total + ' fichye)';
+    dlBtn.disabled = total === 0;
   }
 
   function render(){
-    idxLabel.textContent = 'FRAZ ' + (current+1) + ' / ' + N;
-    phraseText.textContent = PHRASES[current];
-    var rec = recordings[current];
+    buildLangRow();
+    var list = phrases(), recs = recordings[currentLang], cur = current();
+    idxLabel.textContent = (LANG_LABELS[currentLang]||currentLang).toUpperCase() + ' — FRAZ ' + (cur+1) + ' / ' + list.length;
+    phraseText.textContent = list[cur];
+    var rec = recs[cur];
     if (rec){
       player.src = URL.createObjectURL(rec.blob);
       player.classList.add('show');
@@ -213,19 +236,20 @@
 
   function goTo(i){
     if (mediaRecorder && mediaRecorder.state === 'recording') return;
-    current = Math.max(0, Math.min(N-1, i));
+    var list = phrases();
+    currentIdx[currentLang] = Math.max(0, Math.min(list.length-1, i));
     render();
   }
 
-  prevBtn.addEventListener('click', function(){ goTo(current-1); });
-  nextBtn.addEventListener('click', function(){ goTo(current+1); });
+  prevBtn.addEventListener('click', function(){ goTo(current()-1); });
+  nextBtn.addEventListener('click', function(){ goTo(current()+1); });
 
   redoBtn.addEventListener('click', function(){
-    recordings[current] = null;
+    recordings[currentLang][current()] = null;
     render();
   });
   acceptBtn.addEventListener('click', function(){
-    if (current < N-1) goTo(current+1); else render();
+    if (current() < N()-1) goTo(current()+1); else render();
   });
 
   recBtn.addEventListener('click', async function(){
@@ -242,14 +266,12 @@
     permWarn.style.display = 'none';
     chunks = [];
     var mime = 'audio/webm';
-    if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('audio/mp4')){
-      // prefer webm when available; mp4 fallback handled by browser default otherwise
-    }
+    var lang = currentLang, idx = current();
     mediaRecorder = new MediaRecorder(stream);
     mediaRecorder.ondataavailable = function(e){ if (e.data && e.data.size>0) chunks.push(e.data); };
     mediaRecorder.onstop = function(){
       var blob = new Blob(chunks, { type: mediaRecorder.mimeType || mime });
-      recordings[current] = { blob: blob, mime: blob.type };
+      recordings[lang][idx] = { blob: blob, mime: blob.type };
       stream.getTracks().forEach(function(t){ t.stop(); });
       render();
     };
@@ -267,20 +289,27 @@
 
   dlBtn.addEventListener('click', async function(){
     var zip = new JSZip();
-    var folder = zip.folder('knall-vwa');
-    var lines = ['fichye,tèks'];
-    for (var i=0;i<N;i++){
-      if (!recordings[i]) continue;
-      var ext = extFor(recordings[i].mime);
-      var fname = pad(i+1) + '.' + ext;
-      folder.file(fname, recordings[i].blob);
-      var safeText = '"' + PHRASES[i].replace(/"/g,'""') + '"';
-      lines.push(fname + ',' + safeText);
-    }
-    folder.file('transcript.csv', lines.join('\n'));
-    folder.file('LIZ.txt',
-      'Dosye sa a gen anrejistreman vwa pou motè TTS Knall.\n' +
-      'Chak fichye son koresponn ak yon liy nan transcript.csv.\n' +
+    LANGS.forEach(function(lang){
+      if (!ALL_PHRASES[lang] || !recordings[lang]) return;
+      var list = ALL_PHRASES[lang], recs = recordings[lang];
+      var any = recs.some(Boolean);
+      if (!any) return;
+      var folder = zip.folder('knall-vwa-' + lang);
+      var lines = ['fichye,tèks'];
+      for (var i=0;i<list.length;i++){
+        if (!recs[i]) continue;
+        var ext = extFor(recs[i].mime);
+        var fname = pad(i+1) + '.' + ext;
+        folder.file(fname, recs[i].blob);
+        var safeText = '"' + list[i].replace(/"/g,'""') + '"';
+        lines.push(fname + ',' + safeText);
+      }
+      folder.file('transcript.csv', lines.join('\n'));
+    });
+    zip.file('LIZ.txt',
+      'Dosye sa a gen anrejistreman vwa pou motè TTS Knall, separe pa lang\n' +
+      '(knall-vwa-kreyol/, knall-vwa-francais/, knall-vwa-english/).\n' +
+      'Chak fichye son koresponn ak yon liy nan transcript.csv pa dosye.\n' +
       'Fòma son: webm/opus (konvèti an .wav anvan antrènman Piper/VITS).\n'
     );
     dlBtn.textContent = 'Preparasyon ZIP...';
@@ -297,13 +326,31 @@
   });
 
   window.addEventListener('beforeunload', function(e){
-    if (recordings.some(Boolean)){
+    if (totalDone() > 0){
       e.preventDefault();
       e.returnValue = '';
     }
   });
 
-  render();
+  // Chaje fraz.json (dwe nan menm dosye ak paj sa a)
+  fetch('phrases.json')
+    .then(function(r){
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    })
+    .then(function(data){
+      ALL_PHRASES = data;
+      LANGS.forEach(function(lang){
+        var len = (ALL_PHRASES[lang] || []).length;
+        recordings[lang] = new Array(len).fill(null);
+      });
+      currentLang = LANGS.find(function(l){ return ALL_PHRASES[l] && ALL_PHRASES[l].length; }) || 'kreyol';
+      loadWarn.style.display = 'none';
+      render();
+    })
+    .catch(function(err){
+      loadWarn.textContent = 'Erè: pa ka chaje phrases.json. Verifye li nan menm dosye ak index.html la. (' + err.message + ')';
+    });
 })();
 </script>
 </body>
