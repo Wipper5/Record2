@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="ht">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kontwòl Kaggle — Knall</title>
+<style>
+  :root{
+    --bg:#0f1117; --panel:#171a23; --panel2:#1f2430; --fg:#f2f3f5; --muted:#9aa0ac;
+    --accent:#ff7a3d; --ok:#35c96f; --danger:#ff4d4f; --warn:#f5c44b; --border:#2a2f3c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0; background:var(--bg); color:var(--fg); font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif; padding:16px; padding-bottom:40px}
+  h1{font-size:19px; margin:0 0 4px}
+  .sub{color:var(--muted); font-size:13px; margin-bottom:16px}
+  .card{background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:16px; margin-bottom:14px}
+  label{display:block; font-size:12px; color:var(--muted); margin-bottom:4px; margin-top:10px}
+  label:first-child{margin-top:0}
+  input{width:100%; background:var(--panel2); border:1px solid var(--border); color:var(--fg); border-radius:8px; padding:11px; font-size:15px}
+  .row{display:flex; gap:8px; margin-top:14px; flex-wrap:wrap}
+  button{border:none; border-radius:10px; padding:12px 16px; font-size:14px; font-weight:600; cursor:pointer; flex:1}
+  .btn-accent{background:var(--accent); color:#fff}
+  .btn-ghost{background:var(--panel2); color:var(--fg)}
+  button:disabled{opacity:.5; cursor:not-allowed}
+  .badge{display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; margin-bottom:10px}
+  .badge.running{background:#3a2a1a; color:var(--warn)}
+  .badge.ok{background:#123a24; color:var(--ok)}
+  .badge.err{background:#3a1414; color:var(--danger)}
+  .badge.info{background:var(--panel2); color:var(--muted)}
+  pre{background:var(--panel2); border:1px solid var(--border); border-radius:8px; padding:10px; font-size:11px; overflow-x:auto; white-space:pre-wrap; word-break:break-word; max-height:260px; overflow-y:auto}
+  .file-row{display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--border)}
+  .file-row:last-child{border-bottom:none}
+  .file-name{font-size:13px; word-break:break-all}
+  .dl-small{background:var(--ok); color:#06240f; padding:8px 12px; border-radius:8px; font-size:12px; font-weight:700; flex:none}
+  .note{font-size:12px; color:var(--muted); line-height:1.5}
+  .warn-box{background:#2a2410; border:1px solid #6b5a1f; color:var(--warn); padding:10px 12px; border-radius:10px; font-size:12px; margin-bottom:14px}
+</style>
+</head>
+<body>
+
+<h1>🛰️ Kontwòl Kaggle — Knall</h1>
+<div class="sub">Tcheke estati ak telechaje rezilta notebook la, dirèkteman nan telefòn ou</div>
+
+<div class="warn-box">
+  ⚠️ Si API Kaggle a bloke demand ki soti nan navigatè a (CORS), bouton yo ap montre yon erè klè — nan ka sa a n ap retounen nan metòd manyèl la pou pati sa a.
+</div>
+
+<div class="card">
+  <label>Non itilizatè Kaggle (username)</label>
+  <input id="user" placeholder="soficlabackup" autocomplete="off" autocapitalize="off">
+  <label>Kle API (key)</label>
+  <input id="key" type="password" placeholder="kle API a" autocomplete="off" autocapitalize="off">
+  <label>Kernel (owner/slug)</label>
+  <input id="kernel" placeholder="soficlabackup/notebook0369a77d53" autocomplete="off" autocapitalize="off">
+  <div class="row">
+    <button class="btn-ghost" id="saveBtn">💾 Sove sou telefòn sa a</button>
+    <button class="btn-ghost" id="clearBtn">🗑️ Efase</button>
+  </div>
+</div>
+
+<div class="card">
+  <div id="statusBadge" class="badge info">Poko tcheke</div>
+  <div class="row">
+    <button class="btn-accent" id="statusBtn">🔄 Tcheke Estati</button>
+  </div>
+  <pre id="statusOut" style="display:none"></pre>
+</div>
+
+<div class="card">
+  <div style="font-size:13px; font-weight:600; margin-bottom:10px">📦 Fichye Output (ONNX, elatriye)</div>
+  <div class="row">
+    <button class="btn-accent" id="outputBtn">📥 Jwenn Lis Fichye</button>
+  </div>
+  <div id="fileList"></div>
+  <pre id="outputRaw" style="display:none"></pre>
+</div>
+
+<div class="note">
+  Kle API ou a sove sèlman nan navigatè telefòn ou a (localStorage) — li pa janm voye okenn lòt kote sof dirèkteman bay Kaggle.
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var API_BASE = "https://www.kaggle.com/api/v1";
+
+  var userEl = document.getElementById('user');
+  var keyEl = document.getElementById('key');
+  var kernelEl = document.getElementById('kernel');
+  var saveBtn = document.getElementById('saveBtn');
+  var clearBtn = document.getElementById('clearBtn');
+  var statusBtn = document.getElementById('statusBtn');
+  var statusBadge = document.getElementById('statusBadge');
+  var statusOut = document.getElementById('statusOut');
+  var outputBtn = document.getElementById('outputBtn');
+  var fileList = document.getElementById('fileList');
+  var outputRaw = document.getElementById('outputRaw');
+
+  var DEFAULT_USER = "soficlabackup";
+  var DEFAULT_KEY = "a778c65a15eb19653a01ad323b2eecd7";
+  var DEFAULT_KERNEL = "soficlabackup/notebook0369a77d53";
+
+  try{
+    userEl.value = localStorage.getItem('kg_user') || DEFAULT_USER;
+    kernelEl.value = localStorage.getItem('kg_kernel') || DEFAULT_KERNEL;
+    var savedKey = localStorage.getItem('kg_key');
+    keyEl.value = savedKey || DEFAULT_KEY;
+  }catch(e){
+    userEl.value = DEFAULT_USER;
+    keyEl.value = DEFAULT_KEY;
+    kernelEl.value = DEFAULT_KERNEL;
+  }
+
+  saveBtn.addEventListener('click', function(){
+    try{
+      localStorage.setItem('kg_user', userEl.value.trim());
+      localStorage.setItem('kg_kernel', kernelEl.value.trim());
+      localStorage.setItem('kg_key', keyEl.value.trim());
+      saveBtn.textContent = '✅ Sove';
+      setTimeout(function(){ saveBtn.textContent = '💾 Sove sou telefòn sa a'; }, 1500);
+    }catch(e){ alert('Pa ka sove: ' + e.message); }
+  });
+
+  clearBtn.addEventListener('click', function(){
+    try{
+      localStorage.removeItem('kg_user');
+      localStorage.removeItem('kg_kernel');
+      localStorage.removeItem('kg_key');
+    }catch(e){}
+    userEl.value = ''; keyEl.value = ''; kernelEl.value = '';
+  });
+
+  function authHeader(){
+    var u = userEl.value.trim(), k = keyEl.value.trim();
+    return 'Basic ' + btoa(u + ':' + k);
+  }
+
+  function setBadge(el, cls, text){
+    el.className = 'badge ' + cls;
+    el.textContent = text;
+  }
+
+  function friendlyFetchError(err){
+    var msg = String(err && err.message || err);
+    if (msg.indexOf('Failed to fetch') !== -1 || msg.indexOf('NetworkError') !== -1){
+      return 'Kaggle bloke demand la soti nan navigatè a (CORS) oswa pa gen koneksyon. Nou dwe sèvi ak metòd manyèl la pou sa.';
+    }
+    return msg;
+  }
+
+  statusBtn.addEventListener('click', async function(){
+    var kernel = kernelEl.value.trim();
+    if (!kernel || kernel.indexOf('/') === -1){
+      alert('Mete kernel la fòma: owner/slug'); return;
+    }
+    setBadge(statusBadge, 'info', 'Ap tcheke...');
+    statusOut.style.display = 'none';
+    statusBtn.disabled = true;
+    try{
+      var res = await fetch(API_BASE + '/kernels/status/' + kernel, {
+        headers: { 'Authorization': authHeader() }
+      });
+      var text = await res.text();
+      var data;
+      try{ data = JSON.parse(text); }catch(e){ data = null; }
+      if (!res.ok){
+        setBadge(statusBadge, 'err', 'Erè HTTP ' + res.status);
+        statusOut.textContent = text;
+        statusOut.style.display = 'block';
+        return;
+      }
+      var st = (data && (data.status || data.state)) || 'enkoni';
+      var cls = 'info';
+      if (/running|queue/i.test(st)) cls = 'running';
+      else if (/complete|success/i.test(st)) cls = 'ok';
+      else if (/error|fail|cancel/i.test(st)) cls = 'err';
+      setBadge(statusBadge, cls, 'Estati: ' + st);
+      statusOut.textContent = JSON.stringify(data, null, 2);
+      statusOut.style.display = 'block';
+    }catch(err){
+      setBadge(statusBadge, 'err', 'Erè koneksyon');
+      statusOut.textContent = friendlyFetchError(err);
+      statusOut.style.display = 'block';
+    }finally{
+      statusBtn.disabled = false;
+    }
+  });
+
+  async function downloadFile(url, filename){
+    try{
+      var res = await fetch(url, { headers: { 'Authorization': authHeader() } });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      var blob = await res.blob();
+      var objUrl = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = objUrl; a.download = filename || 'fichye';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(objUrl); }, 4000);
+    }catch(err){
+      alert('Pa ka telechaje: ' + friendlyFetchError(err));
+    }
+  }
+
+  outputBtn.addEventListener('click', async function(){
+    var kernel = kernelEl.value.trim();
+    if (!kernel || kernel.indexOf('/') === -1){
+      alert('Mete kernel la fòma: owner/slug'); return;
+    }
+    fileList.innerHTML = '';
+    outputRaw.style.display = 'none';
+    outputBtn.disabled = true;
+    outputBtn.textContent = 'Ap chèche...';
+    try{
+      var res = await fetch(API_BASE + '/kernels/output/' + kernel, {
+        headers: { 'Authorization': authHeader() }
+      });
+      var text = await res.text();
+      var data;
+      try{ data = JSON.parse(text); }catch(e){ data = null; }
+      if (!res.ok){
+        outputRaw.textContent = 'Erè HTTP ' + res.status + '\n' + text;
+        outputRaw.style.display = 'block';
+        return;
+      }
+      outputRaw.textContent = JSON.stringify(data, null, 2);
+      outputRaw.style.display = 'block';
+      var files = (data && (data.files || data.file_list || [])) || [];
+      if (!files.length){
+        fileList.innerHTML = '<div class="note">Pa gen fichye output pou kounye a (run lan ka poko fini).</div>';
+      }
+      files.forEach(function(f){
+        var name = f.fileName || f.name || 'fichye';
+        var url = f.url || f.downloadUrl || null;
+        var row = document.createElement('div');
+        row.className = 'file-row';
+        var nameEl = document.createElement('div');
+        nameEl.className = 'file-name';
+        nameEl.textContent = name;
+        row.appendChild(nameEl);
+        if (url){
+          var btn = document.createElement('button');
+          btn.className = 'dl-small';
+          btn.textContent = '⬇️';
+          btn.addEventListener('click', function(){ downloadFile(url, name); });
+          row.appendChild(btn);
+        }
+        fileList.appendChild(row);
+      });
+    }catch(err){
+      outputRaw.textContent = friendlyFetchError(err);
+      outputRaw.style.display = 'block';
+    }finally{
+      outputBtn.disabled = false;
+      outputBtn.textContent = '📥 Jwenn Lis Fichye';
+    }
+  });
+})();
+</script>
+</body>
+</html>
